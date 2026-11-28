@@ -36,25 +36,25 @@ local function StyleTaxiFrame()
     TaxiFrame.TitleBg:Hide()
 
     -- The detailed map is a child frame, so its textures otherwise cover the left edge.
-    if not leftBorderLayer then
-        leftBorderLayer = CreateFrame("Frame", nil, TaxiFrame)
-        leftBorderLayer:SetAllPoints(TaxiFrame)
-        leftBorderLayer:EnableMouse(false)
-        TaxiFrame.TopLeftCorner:SetParent(leftBorderLayer)
-        TaxiFrame.BotLeftCorner:SetParent(leftBorderLayer)
-        TaxiFrame.LeftBorder:SetParent(leftBorderLayer)
-    end
+    leftBorderLayer = CreateFrame("Frame", nil, TaxiFrame)
+    leftBorderLayer:SetAllPoints(TaxiFrame)
+    leftBorderLayer:EnableMouse(false)
+    TaxiFrame.TopLeftCorner:SetParent(leftBorderLayer)
+    TaxiFrame.BotLeftCorner:SetParent(leftBorderLayer)
+    TaxiFrame.LeftBorder:SetParent(leftBorderLayer)
     leftBorderLayer:SetFrameLevel(TaxiRouteMap:GetFrameLevel() + 2)
 end
 
-function addonCore.ExpandTaxiFrame()
-    StyleTaxiFrame()
-    -- Keep Blizzard's 580x580 taxi map fixed while its outer frame grows.
-    TaxiFrame.InsetBg:ClearAllPoints()
-    TaxiFrame.InsetBg:SetPoint("TOPLEFT", TaxiFrame, "TOPLEFT", 4, -24)
-    TaxiFrame.InsetBg:SetPoint("BOTTOMRIGHT", TaxiFrame, "TOPLEFT", 584, -604)
-    TaxiFrame:SetWidth(expandedWidth)
-    SetUIPanelAttribute(TaxiFrame, "width", expandedPanelWidth)
+function addonCore.SetTaxiFrameExpanded(expanded)
+    if not leftBorderLayer then
+        StyleTaxiFrame()
+        -- Keep Blizzard's 580x580 map fixed in both layouts.
+        TaxiFrame.InsetBg:ClearAllPoints()
+        TaxiFrame.InsetBg:SetPoint("TOPLEFT", TaxiFrame, "TOPLEFT", 4, -24)
+        TaxiFrame.InsetBg:SetPoint("BOTTOMRIGHT", TaxiFrame, "TOPLEFT", 584, -604)
+    end
+    TaxiFrame:SetWidth(expanded and expandedWidth or taxiWidth)
+    SetUIPanelAttribute(TaxiFrame, "width", expanded and expandedPanelWidth or taxiPanelWidth)
     if TaxiFrame:IsShown() then
         UpdateUIPanelPositions(TaxiFrame)
     end

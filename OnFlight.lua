@@ -137,6 +137,7 @@ local svDefaults = {
         landedFlash = false,
         showChat = true,
         taxiDebug = false,
+        showDestinationBrowser = true,
         showUnknownFlightPoints = false,
         useWorldMapFlightMaps = true,
         showGossipConfig = false,

@@ -434,10 +434,18 @@ local function CreateWindow()
     end
 end
 
-function module:Open()
+function module:ApplyVisibility()
+    if not addonCore.db.profile.showDestinationBrowser then
+        if window then
+            window:Hide()
+        end
+        addonCore.SetTaxiFrameExpanded(false)
+        return
+    end
     if not addonCore:GetTaxiSession() then
         return
     end
+    addonCore.SetTaxiFrameExpanded(true)
     if not window then
         CreateWindow()
     end
@@ -445,11 +453,6 @@ function module:Open()
     ClearSearch()
     window:Show()
     self:Refresh(true)
-end
-
-function module:TAXIMAP_OPENED()
-    selectedZone = nil
-    self:Open()
 end
 
 function module:TAXIMAP_CLOSED()
@@ -461,8 +464,8 @@ function module:TAXIMAP_CLOSED()
 end
 
 function module:OnEnable()
-    addonCore.ExpandTaxiFrame()
-    addonCore:RegisterCallback("OnFlight_TaxiMapReady", self.TAXIMAP_OPENED, self)
+    addonCore.SetTaxiFrameExpanded(addonCore.db.profile.showDestinationBrowser)
+    addonCore:RegisterCallback("OnFlight_TaxiMapReady", self.ApplyVisibility, self)
     addonCore:RegisterCallback("OnFlight_DiagnosticsChanged", function(owner)
         if window and window:IsShown() then
             owner:Refresh(false)
@@ -481,15 +484,10 @@ end)
 toggle:SetScript("OnLeave", GameTooltip_Hide)
 toggle:SetScript("OnClick", function(_, button)
     if button == "LeftButton" then
-        if window and window:IsShown() then
-            window:Hide()
-        else
-            module:Open()
-        end
+        local profile = addonCore.db.profile
+        profile.showDestinationBrowser = not profile.showDestinationBrowser
+        module:ApplyVisibility()
     else
-        if window then
-            window:Hide()
-        end
         addonCore:ToggleSettings()
     end
 end)

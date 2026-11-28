@@ -97,10 +97,6 @@ function addonCore:ToggleSettings()
     if SettingsPanel:IsShown() and category and
         (category == self.settingsCategory or category:GetParentCategory() == self.settingsCategory) then
         HideUIPanel(SettingsPanel)
-        local browser = self:GetModule("NativeFlightListWindow")
-        if self:GetTaxiSession() then
-            browser:Open()
-        end
     else
         self:OpenSettings()
     end
