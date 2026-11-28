@@ -19,7 +19,7 @@ local taxiBorder = {
     RightEdge = TaxiFrame.RightBorder,
     Center = TaxiFrame.Bg,
 }
-local leftBorderLayer
+local borderLayer
 
 local function StyleTaxiFrame()
     -- NineSlice's legacy lookup lets the modern border reuse TaxiFrame's existing regions.
@@ -35,18 +35,21 @@ local function StyleTaxiFrame()
     TaxiFrame.GetNineSlicePiece = nil
     TaxiFrame.TitleBg:Hide()
 
-    -- The detailed map is a child frame, so its textures otherwise cover the left edge.
-    leftBorderLayer = CreateFrame("Frame", nil, TaxiFrame)
-    leftBorderLayer:SetAllPoints(TaxiFrame)
-    leftBorderLayer:EnableMouse(false)
-    TaxiFrame.TopLeftCorner:SetParent(leftBorderLayer)
-    TaxiFrame.BotLeftCorner:SetParent(leftBorderLayer)
-    TaxiFrame.LeftBorder:SetParent(leftBorderLayer)
-    leftBorderLayer:SetFrameLevel(TaxiRouteMap:GetFrameLevel() + 2)
+    -- Keep the side and bottom trim above both the map artwork and the browser background.
+    borderLayer = CreateFrame("Frame", nil, TaxiFrame)
+    borderLayer:SetAllPoints(TaxiFrame)
+    borderLayer:EnableMouse(false)
+    TaxiFrame.TopLeftCorner:SetParent(borderLayer)
+    TaxiFrame.BotLeftCorner:SetParent(borderLayer)
+    TaxiFrame.BotRightCorner:SetParent(borderLayer)
+    TaxiFrame.LeftBorder:SetParent(borderLayer)
+    TaxiFrame.RightBorder:SetParent(borderLayer)
+    TaxiFrame.BottomBorder:SetParent(borderLayer)
+    borderLayer:SetFrameLevel(TaxiRouteMap:GetFrameLevel() + 2)
 end
 
 function addonCore.SetTaxiFrameExpanded(expanded)
-    if not leftBorderLayer then
+    if not borderLayer then
         StyleTaxiFrame()
         -- Keep Blizzard's 580x580 map fixed in both layouts.
         TaxiFrame.InsetBg:ClearAllPoints()
