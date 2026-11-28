@@ -29,3 +29,6 @@ Destinations.lua
 Quartz.lua
 
 TaxiDebug.lua
+#@do-not-package@
+TaxiRunner.lua
+#@end-do-not-package@
