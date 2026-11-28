@@ -303,6 +303,9 @@ function addonCore:InitializeSettings()
     LSMC:CreateSoundDropdown(category, NotificationSetting("landedSound", "string", L["End of Flight Sound"]))
     Settings.CreateCheckbox(category, NotificationSetting("landedFlash", "boolean", L["End of Flight Taskbar Flash"]))
 
+    mainLayout:AddInitializer(CreateSettingsButtonInitializer("", L["Submit Flight Times"],
+        addonCore.OpenFlightDataSubmission, nil, true))
+
     local barCategory, layout = Settings.RegisterVerticalLayoutSubcategory(category, L["Flight Timer Bar"])
     local function AddControl(initializer)
         initializer:SetParentInitializer(enableControl, function()

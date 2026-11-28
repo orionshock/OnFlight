@@ -1,5 +1,6 @@
 -- Copy and merge learned durations and gossip routes using Forever's native encoding.
 -- luacheck: globals LibStub C_EncodingUtil StaticPopupDialogs StaticPopup_Show CLOSE CANCEL
+-- luacheck: globals StaticPopup_StandardEditBoxOnEscapePressed
 local addonName, addonCore = ...
 local L = LibStub("AceLocale-3.0"):GetLocale(addonName)
 local factions = {A = "Alliance", H = "Horde"}
@@ -118,6 +119,18 @@ local function ImportDurations(dialog)
     end
 end
 
+local FLIGHT_DATA_SUBMISSION_URL = "https://github.com/orionshock/OnFlight/issues/new?template=submit-flight-times.yml"
+
+StaticPopupDialogs.ONFLIGHT_SUBMIT_FLIGHT_TIMES = {
+    text = L["Copy this link to submit your flight data on GitHub."],
+    button1 = CLOSE,
+    hasEditBox = true,
+    editBoxWidth = 640,
+    maxLetters = 0,
+    hideOnEscape = true,
+    EditBoxOnEscapePressed = StaticPopup_StandardEditBoxOnEscapePressed
+}
+
 StaticPopupDialogs.ONFLIGHT_EXPORT_DURATIONS = {
     text = L["Copy flight durations and gossip configurations."],
     button1 = CLOSE,
@@ -136,7 +149,7 @@ StaticPopupDialogs.ONFLIGHT_IMPORT_DURATIONS = {
     OnAccept = ImportDurations
 }
 
-local function ShowDurationPopup(which, text)
+local function ShowEditBoxPopup(which, text)
     local dialog = StaticPopup_Show(which)
     if not dialog then return end
     local editBox = dialog:GetEditBox()
@@ -144,6 +157,10 @@ local function ShowDurationPopup(which, text)
     editBox:SetText(text)
     editBox:SetFocus()
     editBox:HighlightText()
+end
+
+function addonCore.OpenFlightDataSubmission()
+    ShowEditBoxPopup("ONFLIGHT_SUBMIT_FLIGHT_TIMES", FLIGHT_DATA_SUBMISSION_URL)
 end
 
 function addonCore:ExportDurations()
@@ -180,12 +197,12 @@ function addonCore:ExportDurations()
     local compressed = C_EncodingUtil.CompressString(serialized)
     local encoded = compressed and C_EncodingUtil.EncodeBase64(compressed)
     if encoded then
-        ShowDurationPopup("ONFLIGHT_EXPORT_DURATIONS", encoded)
+        ShowEditBoxPopup("ONFLIGHT_EXPORT_DURATIONS", encoded)
     else
         print(self.OnFlightPrefixText, L["Could not export flight data."])
     end
 end
 
 function addonCore.OpenDurationImport()
-    ShowDurationPopup("ONFLIGHT_IMPORT_DURATIONS", "")
+    ShowEditBoxPopup("ONFLIGHT_IMPORT_DURATIONS", "")
 end
