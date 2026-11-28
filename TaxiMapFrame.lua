@@ -35,17 +35,20 @@ local function StyleTaxiFrame()
     TaxiFrame.GetNineSlicePiece = nil
     TaxiFrame.TitleBg:Hide()
 
-    -- Keep the side and bottom trim above both the map artwork and the browser background.
+    -- Keep the corners and trim above both the map artwork and the browser background.
     borderLayer = CreateFrame("Frame", nil, TaxiFrame)
     borderLayer:SetAllPoints(TaxiFrame)
     borderLayer:EnableMouse(false)
     TaxiFrame.TopLeftCorner:SetParent(borderLayer)
+    TaxiFrame.TopRightCorner:SetParent(borderLayer)
     TaxiFrame.BotLeftCorner:SetParent(borderLayer)
     TaxiFrame.BotRightCorner:SetParent(borderLayer)
     TaxiFrame.LeftBorder:SetParent(borderLayer)
     TaxiFrame.RightBorder:SetParent(borderLayer)
     TaxiFrame.BottomBorder:SetParent(borderLayer)
     borderLayer:SetFrameLevel(TaxiRouteMap:GetFrameLevel() + 2)
+    -- The native close button overlaps the top-right corner.
+    TaxiFrame.CloseButton:SetFrameLevel(borderLayer:GetFrameLevel() + 1)
 end
 
 function addonCore.SetTaxiFrameExpanded(expanded)
