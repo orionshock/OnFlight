@@ -1,6 +1,6 @@
 -- Development checkout only. Flight selection goes through OnFlight's normal TakeTaxiNode wrapper.
 -- luacheck: globals CreateFrame TaxiFrame NumTaxiNodes TaxiNodeGetType TaxiIsDirectFlight
--- luacheck: globals GetNumRoutes TakeTaxiNode UnitFactionGroup hooksecurefunc
+-- luacheck: globals GetNumRoutes TakeTaxiNode hooksecurefunc
 local _, addonCore = ...
 
 local panel = CreateFrame("Frame", nil, TaxiFrame)
@@ -13,8 +13,6 @@ status:SetPoint("TOPLEFT", 4, 0)
 
 local function FindNextSlot(session, directOnly)
     local sourceID = session.sourceID
-    local defaults = addonCore.svDefaults.global.flightTimes[UnitFactionGroup("player")]
-    local defaultRoutes = defaults and defaults[sourceID]
     local firstRecordedDirectSlot
 
     for slot = 1, NumTaxiNodes() do
@@ -23,9 +21,7 @@ local function FindNextSlot(session, directOnly)
             local hops = GetNumRoutes(slot)
             if hops > 0 and (not directOnly or (hops == 1 and TaxiIsDirectFlight(slot)))
                 and addonCore:GetTaxiRoute(destinationID) then
-                local duration = addonCore:GetFlightDuration(sourceID, destinationID)
-                -- AceDB materializes bundled defaults and strips equal values on save.
-                if duration == nil or (defaultRoutes and duration == defaultRoutes[destinationID]) then
+                if addonCore:GetFlightDuration(sourceID, destinationID) == nil then
                     return slot
                 end
                 firstRecordedDirectSlot = firstRecordedDirectSlot or slot
