@@ -1,10 +1,8 @@
 -- luacheck: no max line length
 -- luacheck: globals LibStub Settings SettingsPanel HideUIPanel CreateColor CreateColorFromHexString
--- luacheck: globals CreateFrame CreateFromMixins SettingsControlMixin SettingsListElementMixin
--- luacheck: globals SettingsColorSwatchControlMixin MinimalSliderWithSteppersMixin
+-- luacheck: globals CreateFrame CreateFromMixins
 -- luacheck: globals CreateSettingsListSectionHeaderInitializer CreateSettingsButtonInitializer
--- luacheck: globals OnFlightSettingsFontSizeMixin OnFlightSettingsColorMixin
--- luacheck: globals SettingsSliderControlMixin OnFlightSettingsWarningTimeMixin
+-- luacheck: globals SettingsSliderControlMixin OnFlightSettingsNumericSliderMixin
 -- luacheck: globals C_AddOns CreateSimpleTextureMarkup
 -- luacheck: globals GameTooltip GameTooltip_Hide InCombatLockdown wipe
 local addonName, addonCore = ...
@@ -107,119 +105,74 @@ local function ColorString(color)
     return CreateColor(color.r, color.g, color.b):GenerateHexColor()
 end
 
--- Forever's stock swatch leaves SetButtonState unimplemented.
-OnFlightSettingsColorMixin = CreateFromMixins(SettingsColorSwatchControlMixin)
-function OnFlightSettingsColorMixin:SetButtonState(enabled)
-    self.ColorSwatch:SetEnabled(enabled)
-end
+OnFlightSettingsNumericSliderMixin = CreateFromMixins(SettingsSliderControlMixin)
 
--- A single native text control preserves the font-size input's unrestricted range.
-OnFlightSettingsFontSizeMixin = CreateFromMixins(SettingsControlMixin)
-
-function OnFlightSettingsFontSizeMixin:OnLoad()
-    SettingsControlMixin.OnLoad(self)
-    self.input = CreateFrame("EditBox", nil, self, "InputBoxTemplate")
-    self.input:SetSize(80, 22)
-    self.input:SetPoint("LEFT", self, "CENTER", -73, 0)
-    self.input:SetAutoFocus(false)
-    self.input:SetScript("OnTextChanged", function(input, userInput)
-        if userInput then
-            input.dirty = true
-        end
-    end)
-    local function Commit(input)
-        if not input.dirty then
-            return
-        end
-        input.dirty = nil
-        local value = tonumber(input:GetText())
-        if value and value > 0 and value < math.huge then
-            self:GetSetting():SetValue(value)
-        end
-        self:SetValue(self:GetSetting():GetValue())
-    end
-    self.input:SetScript("OnEnterPressed", function(input)
-        Commit(input);
-        input:ClearFocus()
-    end)
-    self.input:SetScript("OnEditFocusLost", Commit)
-    self.input:SetScript("OnEscapePressed", function(input)
-        input.dirty = nil
-        self:SetValue(self:GetSetting():GetValue())
-        input:ClearFocus()
-    end)
-end
-
-function OnFlightSettingsFontSizeMixin:Init(initializer)
-    SettingsControlMixin.Init(self, initializer)
-    self:SetValue(self:GetSetting():GetValue())
-    self:EvaluateState()
-end
-
-function OnFlightSettingsFontSizeMixin:SetValue(value)
-    self.input.dirty = nil
-    self.input:SetText(tostring(value))
-end
-
-function OnFlightSettingsFontSizeMixin:EvaluateState()
-    SettingsListElementMixin.EvaluateState(self)
-    self.input:SetEnabled(self:IsEnabled())
-    self:DisplayEnabled(self:IsEnabled())
-end
-
-function OnFlightSettingsFontSizeMixin:Release()
-    self.input.dirty = nil
-    self.input:ClearFocus()
-    SettingsControlMixin.Release(self)
-end
-
-OnFlightSettingsWarningTimeMixin = CreateFromMixins(SettingsSliderControlMixin)
-
-function OnFlightSettingsWarningTimeMixin:OnLoad()
+function OnFlightSettingsNumericSliderMixin:OnLoad()
     SettingsSliderControlMixin.OnLoad(self)
     self.SliderWithSteppers:SetWidth(190)
     local input = CreateFrame("EditBox", nil, self, "InputBoxTemplate")
     self.input = input
-    input:SetSize(44, 22)
+    input:SetSize(52, 22)
     input:SetPoint("LEFT", self.SliderWithSteppers, "RIGHT", 10, -2)
     input:SetAutoFocus(false)
-    input:SetNumeric(true)
-    input:SetMaxLetters(3)
+    input:SetScript("OnTextChanged", function(editBox, userInput)
+        if userInput then
+            editBox.dirty = true
+        end
+    end)
     local function Commit()
+        if not input.dirty then
+            return
+        end
+        input.dirty = nil
         local setting = self:GetSetting()
-        local value = tonumber(input:GetText())
+        local value = tonumber(input:GetText():match("^%s*[+-]?%d+%s*$"))
         if value then
-            setting:SetValue(math.min(value, 120))
+            local options = self.numericSliderOptions
+            local min, max = options.minValue, options.maxValue
+            local step = (max - min) / options.steps
+            value = math.max(min, math.min(max, value))
+            setting:SetValue(min + math.floor((value - min) / step + 0.5) * step)
         end
         input:SetText(tostring(setting:GetValue()))
     end
     input:SetScript("OnEnterPressed", input.ClearFocus)
     input:SetScript("OnEditFocusLost", Commit)
     input:SetScript("OnEscapePressed", function()
+        input.dirty = nil
         input:SetText(tostring(self:GetSetting():GetValue()))
         input:ClearFocus()
     end)
 end
 
-function OnFlightSettingsWarningTimeMixin:Init(initializer)
+function OnFlightSettingsNumericSliderMixin:Init(initializer)
+    self.numericSliderOptions = initializer:GetData().options
     SettingsSliderControlMixin.Init(self, initializer)
+    self.input.dirty = nil
     self.input:SetText(tostring(self:GetSetting():GetValue()))
 end
 
-function OnFlightSettingsWarningTimeMixin:SetValue(value)
+function OnFlightSettingsNumericSliderMixin:SetValue(value)
     SettingsSliderControlMixin.SetValue(self, value)
+    self.input.dirty = nil
     self.input:SetText(tostring(value))
 end
 
-function OnFlightSettingsWarningTimeMixin:EvaluateState()
+function OnFlightSettingsNumericSliderMixin:EvaluateState()
     SettingsSliderControlMixin.EvaluateState(self)
     self.input:SetEnabled(self:IsEnabled())
 end
 
-function OnFlightSettingsWarningTimeMixin:Release()
-    self.input:SetText(tostring(self:GetSetting():GetValue()))
+function OnFlightSettingsNumericSliderMixin:Release()
+    self.input.dirty = nil
     self.input:ClearFocus()
+    self.numericSliderOptions = nil
     SettingsSliderControlMixin.Release(self)
+end
+
+local function NumericSlider(setting, min, max, step, tooltip)
+    return Settings.CreateControlInitializer("OnFlightSettingsNumericSliderTemplate", setting,
+        Settings.CreateSliderOptions(min, max, step), tooltip)
 end
 
 function addonCore:InitializeSettings()
@@ -292,8 +245,7 @@ function addonCore:InitializeSettings()
         end)
     end
     local warning = NotificationSetting("landingWarningTime", "number", L["Landing Soon (seconds)"])
-    mainLayout:AddInitializer(Settings.CreateControlInitializer("OnFlightSettingsWarningTimeTemplate", warning,
-        Settings.CreateSliderOptions(0, 120, 1), L["Warn this many seconds before landing on known flights. Zero disables the warning."]))
+    mainLayout:AddInitializer(NumericSlider(warning, 0, 120, 1, L["Warn this many seconds before landing on known flights. Zero disables the warning."]))
     LSMC:CreateSoundDropdown(category, NotificationSetting("landingSoonSound", "string", L["Landing Soon Sound"]))
     Settings.CreateCheckbox(category, NotificationSetting("landingSoonFlash", "boolean", L["Landing Soon Taskbar Flash"]))
     LSMC:CreateSoundDropdown(category, NotificationSetting("landedSound", "string", L["End of Flight Sound"]))
@@ -335,9 +287,7 @@ function addonCore:InitializeSettings()
     end
     local function Slider(key, name, min, max, step, location, tooltip)
         local setting = BarSetting(key, "number", name, location)
-        local options = Settings.CreateSliderOptions(min, max, step)
-        options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
-        return AddControl(Settings.CreateSlider(barCategory, setting, options, tooltip))
+        layout:AddInitializer(AddControl(NumericSlider(setting, min, max, step, tooltip)))
     end
     local function Dropdown(key, name, getOptions, location, tooltip)
         return AddControl(Settings.CreateDropdown(barCategory, BarSetting(key, "string", name, location), getOptions,
@@ -377,8 +327,8 @@ function addonCore:InitializeSettings()
     end)
     Heading(L["Appearance"])
     local function ColorControl(setting, tooltip)
-        layout:AddInitializer(AddControl(Settings.CreateControlInitializer("OnFlightSettingsColorTemplate", setting,
-            nil, tooltip)))
+        layout:AddInitializer(Settings.CreateControlInitializer("SettingsColorSwatchControlTemplate", setting,
+            nil, tooltip))
     end
     Heading(L["Bar"])
     local barColor = BarSetting("barColor", "string", L["Known Flight Color"], false, true)
@@ -407,9 +357,7 @@ function addonCore:InitializeSettings()
     AddControl(LSMC:CreateFontDropdown(barCategory, BarSetting("fontName", "string", L["Font"]),
         L["Timer bar font."],
         fontSize, fontColor, fontOutline))
-    layout:AddInitializer(AddControl(Settings.CreateControlInitializer("OnFlightSettingsFontSizeTemplate", fontSize,
-        nil,
-        L["Timer bar font size."])))
+    layout:AddInitializer(AddControl(NumericSlider(fontSize, 1, 72, 1, L["Timer bar font size."])))
     ColorControl(fontColor, L["Timer bar text color."])
     AddControl(Settings.CreateDropdown(barCategory, fontOutline, function()
         local options = Settings.CreateControlTextContainer()
