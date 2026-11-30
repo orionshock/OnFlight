@@ -1,6 +1,6 @@
 -- Copy and merge learned durations and gossip routes using Forever's native encoding.
 -- luacheck: globals LibStub C_EncodingUtil StaticPopupDialogs StaticPopup_Show CLOSE CANCEL
--- luacheck: globals StaticPopup_StandardEditBoxOnEscapePressed
+-- luacheck: globals CreateFrame StaticPopup_StandardEditBoxOnEscapePressed
 local addonName, addonCore = ...
 local L = LibStub("AceLocale-3.0"):GetLocale(addonName)
 local factions = {A = "Alliance", H = "Horde"}
@@ -121,14 +121,18 @@ end
 
 local FLIGHT_DATA_SUBMISSION_URL = "https://github.com/orionshock/OnFlight/issues/new?template=submit-flight-times.yml"
 
+local function RestoreCopyText(editBox, text)
+    -- Keep native selection and clipboard shortcuts while restoring user edits.
+    if text and editBox:IsVisible() and editBox:GetText() ~= text then
+        editBox:SetText(text)
+        editBox:HighlightText()
+    end
+end
+
 StaticPopupDialogs.ONFLIGHT_SUBMIT_FLIGHT_TIMES = {
-    text = L["Copy this link to submit your flight data on GitHub."],
+    text = L["Open the link and paste your flight data on GitHub."],
     button1 = CLOSE,
-    hasEditBox = true,
-    editBoxWidth = 640,
-    maxLetters = 0,
-    hideOnEscape = true,
-    EditBoxOnEscapePressed = StaticPopup_StandardEditBoxOnEscapePressed
+    hideOnEscape = true
 }
 
 StaticPopupDialogs.ONFLIGHT_EXPORT_DURATIONS = {
@@ -136,7 +140,9 @@ StaticPopupDialogs.ONFLIGHT_EXPORT_DURATIONS = {
     button1 = CLOSE,
     hasEditBox = true,
     maxLetters = 0,
-    hideOnEscape = true
+    hideOnEscape = true,
+    EditBoxOnEscapePressed = StaticPopup_StandardEditBoxOnEscapePressed,
+    EditBoxOnTextChanged = RestoreCopyText
 }
 
 StaticPopupDialogs.ONFLIGHT_IMPORT_DURATIONS = {
@@ -146,11 +152,12 @@ StaticPopupDialogs.ONFLIGHT_IMPORT_DURATIONS = {
     hasEditBox = true,
     maxLetters = 0,
     hideOnEscape = true,
+    EditBoxOnEscapePressed = StaticPopup_StandardEditBoxOnEscapePressed,
     OnAccept = ImportDurations
 }
 
 local function ShowEditBoxPopup(which, text)
-    local dialog = StaticPopup_Show(which)
+    local dialog = StaticPopup_Show(which, nil, nil, text)
     if not dialog then return end
     local editBox = dialog:GetEditBox()
     editBox:SetMaxBytes(0)
@@ -159,11 +166,7 @@ local function ShowEditBoxPopup(which, text)
     editBox:HighlightText()
 end
 
-function addonCore.OpenFlightDataSubmission()
-    ShowEditBoxPopup("ONFLIGHT_SUBMIT_FLIGHT_TIMES", FLIGHT_DATA_SUBMISSION_URL)
-end
-
-function addonCore:ExportDurations()
+local function EncodeFlightData(self)
     local records = {}
     local times = self.db.global.flightTimes
     for code, faction in pairs(factions) do
@@ -196,10 +199,66 @@ function addonCore:ExportDurations()
     local serialized = C_EncodingUtil.SerializeCBOR(records)
     local compressed = C_EncodingUtil.CompressString(serialized)
     local encoded = compressed and C_EncodingUtil.EncodeBase64(compressed)
+    if not encoded then
+        print(self.OnFlightPrefixText, L["Could not export flight data."])
+    end
+    return encoded
+end
+
+local function CreateSubmissionField(frame, labelText, offset)
+    local label = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    label:SetPoint("TOPLEFT", 5, offset)
+    label:SetText(labelText)
+
+    local editBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+    editBox:SetHeight(20)
+    editBox:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -4)
+    editBox:SetPoint("RIGHT", frame, "RIGHT", -5, 0)
+    editBox:SetAutoFocus(false)
+    editBox:SetMaxLetters(0)
+    editBox:SetMaxBytes(0)
+    editBox:SetScript("OnTextChanged", function(box)
+        RestoreCopyText(box, box.copyText)
+    end)
+    editBox:SetScript("OnMouseUp", function(box, button)
+        if button == "LeftButton" then
+            box:SetFocus()
+            box:HighlightText()
+        end
+    end)
+    editBox:SetScript("OnEscapePressed", function()
+        frame:GetParent():Hide()
+    end)
+    return editBox
+end
+
+local submissionFields
+function addonCore.OpenFlightDataSubmission()
+    local encoded = EncodeFlightData(addonCore)
+    if not encoded then return end
+
+    if not submissionFields then
+        submissionFields = CreateFrame("Frame")
+        submissionFields:SetSize(260, 92)
+        submissionFields:Hide()
+        submissionFields.link = CreateSubmissionField(submissionFields, L["Submission Link"], 0)
+        submissionFields.export = CreateSubmissionField(submissionFields, L["Flight Data Export"], -46)
+    end
+
+    local link, export = submissionFields.link, submissionFields.export
+    link.copyText, export.copyText = FLIGHT_DATA_SUBMISSION_URL, encoded
+    link:SetText(link.copyText)
+    export:SetText(export.copyText)
+    if StaticPopup_Show("ONFLIGHT_SUBMIT_FLIGHT_TIMES", nil, nil, nil, submissionFields) then
+        link:SetFocus()
+        link:HighlightText()
+    end
+end
+
+function addonCore:ExportDurations()
+    local encoded = EncodeFlightData(self)
     if encoded then
         ShowEditBoxPopup("ONFLIGHT_EXPORT_DURATIONS", encoded)
-    else
-        print(self.OnFlightPrefixText, L["Could not export flight data."])
     end
 end
 
